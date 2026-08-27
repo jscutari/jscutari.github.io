@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jack Scutari</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: rgb(248,241,234);
@@ -14,7 +17,13 @@ html,body { margin:0; width:100%; height:100%; background:var(--bg); }
 body {
   overflow:hidden;
   color:var(--ink);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "EB Garamond", Garamond, Georgia, "Times New Roman", serif;
+  font-weight:400;
+  font-kerning:normal;
+  font-optical-sizing:auto;
+  font-feature-settings:"kern" 1, "liga" 1;
+  font-synthesis:none;
+  text-rendering:optimizeLegibility;
   -webkit-font-smoothing:antialiased;
 }
 .page {
@@ -30,8 +39,11 @@ body {
   position:absolute;
   inset:0;
   pointer-events:none;
-  opacity:.032;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.62' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity:.12;
+  background-image:url("paper-texture.jpg");
+  background-size:cover;
+  background-position:center;
+  background-repeat:no-repeat;
   mix-blend-mode:multiply;
   z-index:50;
 }
@@ -77,14 +89,15 @@ body {
   margin:0 0 18px;
   font-weight:500;
   font-size:clamp(36px,3.3vw,50px);
-  line-height:1.0;
-  letter-spacing:-.035em;
+  line-height:.97;
+  letter-spacing:-.02em;
 }
 .intro p {
-  margin:0 0 18px;
+  margin:0 0 1.25em;
+  font-weight:400;
   font-size:clamp(14px,1.15vw,17px);
-  line-height:1.5;
-  letter-spacing:-.008em;
+  line-height:1.55;
+  letter-spacing:.004em;
 }
 
 .social {
@@ -231,7 +244,7 @@ body {
   <section class="intro">
     <h1>Hi, I’m Jack.</h1>
     <p>I’m a junior at UNC-Chapel Hill studying CS &amp; Stats. I’m especially interested in building software and working with data to solve technical problems with a real-world impact.</p>
-    <p>Last summer, I worked at Qorvo, where I built internal tools that supported the processing and management of semiconductor test data across engineering workflows.</p>
+    <p>Last summer, I worked at Qorvo as a software engineering intern, building and maintaining internal tools that support the processing and management of semiconductor test data.</p>
     <p>I’m drawn to complex software systems, data-driven applications, and thoughtful technology, and I value curiosity, humility, and steady growth.</p>
     <p>In my free time, I enjoy playing guitar, spending time outdoors, and exploring new places.</p>
   </section>
