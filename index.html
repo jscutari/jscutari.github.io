@@ -3,12 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>Jack Scutari</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
+  /* Force the light (cream) rendering on every device; opt out of OS dark
+     mode and any browser auto-darkening so the palette never inverts. */
+  color-scheme: only light;
   --bg: rgb(248,241,234);
   --ink: #0a3152;
 }
@@ -151,20 +155,8 @@ body {
   }
   .intro h1 { font-size:50px; margin-bottom:22px; }
   .intro p { font-size:17px; max-width:100%; margin-bottom:20px; }
-  .wave-crest {
-    left:-24vw;
-    top:auto;
-    bottom:8vh;
-    width:75vw;
-    opacity:.74;
-  }
-  .wave-tail {
-    left:-25vw;
-    top:auto;
-    bottom:5vh;
-    width:120vw;
-    opacity:.60;
-  }
+  /* No wave on mobile: hide the particle canvas and its source artwork. */
+  .wave-canvas, .wave-object, .wave-crest, .wave-tail { display:none; }
   .shore {
     right:-18vw;
     top:auto;
@@ -317,6 +309,21 @@ body {
     travelMargin: 55,
     seaLevelYFrac: 0.82,
     referenceWidth: 1440,
+
+    // ---- wave <-> shore anchoring (the shore is the positional source of truth) ----
+    // The tail's rightmost waterline point (normalized in the tail artwork) is
+    // pinned to the shore's foreground-water point (normalized within the shore
+    // element). Reference geometry was captured at referenceWidth from the
+    // approved composition; the wave is scaled with the shore and translated so
+    // those two anchors always coincide — no independent vw/vh offsets, so the
+    // tail stays attached to the shore water at every viewport size.
+    shoreWaterAnchorX: 0.235, shoreWaterAnchorY: 0.838,   // point inside .shore
+    tailAnchorU: 0.975, tailAnchorV: 0.571,               // point inside tail art
+    shoreWRef: 361,            // .shore width (px) at referenceWidth -> drives wave scale
+    tailWRef: 1238,            // tail element width (px) at referenceWidth
+    crestWRef: 567,            // crest element width (px) at referenceWidth
+    crestDX: 0, crestDY: -272, // crest offset from the tail origin (px @ ref), scaled by S
+    waveScaleMin: 0.65, waveScaleMax: 1.25,
 
     // text scatter (fed by the crest proxy only — no particle/word collision)
     influenceWidth: 165, influenceHeight: 205,
@@ -537,7 +544,33 @@ body {
 
   /* ------------------------------------------- HOME POSITIONS FROM RECTS */
   const rects = { crest: null, tail: null };
+  // ---- Constraint: anchor the wave to the shore's water point ----------------
+  // The shore element is the source of truth. Read its live rect, choose a
+  // responsive scale from the shore's size, then translate + scale the crest and
+  // tail as a rigid unit so the tail's waterline end always lands on the shore's
+  // foreground water — at any viewport size. This replaces the wave's old
+  // independent vw/vh offsets, which drifted relative to the shore on resize.
+  function layoutWave() {
+    if (isMobile()) return;                        // wave is disabled on mobile
+    const s = shoreEl.getBoundingClientRect();
+    if (!s.width || !tailImg.naturalWidth) return;
+    const S = clamp(s.width / CONFIG.shoreWRef, CONFIG.waveScaleMin, CONFIG.waveScaleMax);
+    const anchorX = s.left + s.width  * CONFIG.shoreWaterAnchorX;
+    const anchorY = s.top  + s.height * CONFIG.shoreWaterAnchorY;
+    const tailW = CONFIG.tailWRef * S;
+    const tailH = tailW * (tailImg.naturalHeight / tailImg.naturalWidth);
+    const tailLeft = anchorX - tailW * CONFIG.tailAnchorU;
+    const tailTop  = anchorY - tailH * CONFIG.tailAnchorV;
+    tailImg.style.left  = tailLeft + "px";
+    tailImg.style.top   = tailTop  + "px";
+    tailImg.style.width = tailW + "px";
+    crestImg.style.left  = (tailLeft + CONFIG.crestDX * S) + "px";
+    crestImg.style.top   = (tailTop  + CONFIG.crestDY * S) + "px";
+    crestImg.style.width = (CONFIG.crestWRef * S) + "px";
+  }
+
   function computeHomes() {
+    layoutWave();
     rects.crest = crestImg.getBoundingClientRect();
     rects.tail = tailImg.getBoundingClientRect();
     for (let i = 0; i < particles.length; i++) {
@@ -563,14 +596,16 @@ body {
     // the receding tide is pulled oceanward only until it reaches here (~ Email)
     scene.backwashMinX = WATER.backwashMinFrac * window.innerWidth;
 
-    const vw = window.innerWidth, vh = page.clientHeight;
-    const seaY = CONFIG.seaLevelYFrac * vh;
+    // Shore collision profile derived from the ACTUAL shore rect (same source of
+    // truth as the visible art), so the crash/run-up curve stays aligned with the
+    // drawn shoreline after any resize instead of drifting in stale vh/vw pixels.
+    const seaY = sr.top + 0.927 * sr.height;   // flat foreground sea level
     scene.beach = [
-      { x: 0,         y: seaY },
-      { x: 0.68 * vw, y: seaY },            // waterline
-      { x: 0.78 * vw, y: 0.792 * vh },
-      { x: 0.88 * vw, y: 0.762 * vh },
-      { x: 1.04 * vw, y: 0.735 * vh }
+      { x: 0,                         y: seaY },
+      { x: sr.left - 0.28 * sr.width, y: seaY },                     // waterline
+      { x: sr.left + 0.12 * sr.width, y: sr.top + 0.871 * sr.height },
+      { x: sr.left + 0.52 * sr.width, y: sr.top + 0.811 * sr.height },
+      { x: sr.left + 1.16 * sr.width, y: sr.top + 0.758 * sr.height }
     ];
   }
 
@@ -981,7 +1016,13 @@ body {
     }
   }
 
+  // The wave is disabled on mobile — hidden in CSS and skipped here so the
+  // particle sim doesn't run invisibly. The loop stays alive (cheaply) so it
+  // resumes the moment the viewport grows back to a desktop/tablet width.
+  function isMobile() { return window.matchMedia("(max-width: 680px)").matches; }
+
   function tick(now) {
+    if (isMobile()) { scene.lastTime = 0; requestAnimationFrame(tick); return; }
     if (!scene.lastTime) scene.lastTime = now;
     let frameDelta = (now - scene.lastTime) / 1000;
     scene.lastTime = now;
@@ -1010,6 +1051,7 @@ body {
   function onClick(e) {
     if (e.target.closest && e.target.closest("a, button")) return;
     if (reduceMotion) return;
+    if (isMobile()) return;   // no wave on mobile: a tap must not scatter the text
     startWave();
   }
   function onMove(e) {
