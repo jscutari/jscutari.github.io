@@ -324,6 +324,10 @@ body {
     crestWRef: 567,            // crest element width (px) at referenceWidth
     crestDX: 0, crestDY: -272, // crest offset from the tail origin (px @ ref), scaled by S
     waveScaleMin: 0.65, waveScaleMax: 1.25,
+    // Flatten only the final trailing section of the tail so it levels into a
+    // near-horizontal waterline where it meets the shore (smooth, not a hard
+    // segment). Lift is a fraction of tail height, so it scales with the wave.
+    tailFlattenStart: 0.82, tailFlattenLift: 0.05,
 
     // text scatter (fed by the crest proxy only — no particle/word collision)
     influenceWidth: 165, influenceHeight: 205,
@@ -578,6 +582,13 @@ body {
       const r = p.src === 0 ? rects.crest : rects.tail;
       p.homeX = r.left + p.u * r.width;
       p.homeY = r.top + p.v * r.height;
+      // Level the last ~15% of the tail into a horizontal waterline at the shore:
+      // lift the trailing baseline by a smooth (smoothstep) amount as u -> 1. Same
+      // shift for every particle at a given u, so the dash/density look is intact.
+      if (p.src === 1 && p.u > CONFIG.tailFlattenStart) {
+        const ft = (p.u - CONFIG.tailFlattenStart) / (1 - CONFIG.tailFlattenStart);
+        p.homeY -= CONFIG.tailFlattenLift * r.height * (ft * ft * (3 - 2 * ft));
+      }
       if (scene.phase === "idle") { p.x = p.homeX; p.y = p.homeY; p.vx = 0; p.vy = 0; }
     }
     recomputeGeometry();
@@ -859,6 +870,18 @@ body {
       scene.beach.forEach(function (pt, i) { i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y); });
       ctx.stroke(); ctx.globalAlpha = 1;
     }
+    if (window.__debugAnchor) {   // verify tail endpoint overlaps the shore anchor
+      const s = shoreEl.getBoundingClientRect();
+      const ax = s.left + s.width * CONFIG.shoreWaterAnchorX;
+      const ay = s.top + s.height * CONFIG.shoreWaterAnchorY;
+      const tr = tailImg.getBoundingClientRect();
+      const tx = tr.left + tr.width * CONFIG.tailAnchorU;
+      const ty = tr.top + tr.height * CONFIG.tailAnchorV;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "red";  ctx.beginPath(); ctx.arc(ax, ay, 7, 0, 7); ctx.fill();
+      ctx.fillStyle = "cyan"; ctx.beginPath(); ctx.arc(tx, ty, 3, 0, 7); ctx.fill();
+      window.__anchorDelta = { dx: Math.round(tx - ax), dy: Math.round(ty - ay) };
+    }
 
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
@@ -1067,11 +1090,14 @@ body {
   let resizeTimer = 0;
   function onResize() {
     sizeCanvas();
+    // Re-anchor the wave to the shore immediately (computeHomes -> layoutWave is
+    // cheap), so the tail stays locked to the shore's rendered box continuously
+    // during a drag-resize — not deferred, so it never lags a frame behind.
+    computeHomes();
+    if (reduceMotion) renderStatic();
+    // Word bounds are heavier to read; recompute them once the resize settles.
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () {
-      computeHomes(); measureWords();
-      if (reduceMotion) renderStatic();
-    }, 120);
+    resizeTimer = setTimeout(measureWords, 120);
   }
 
   /* ------------------------------------------------------------------ INIT */
@@ -1151,6 +1177,9 @@ body {
 
       document.addEventListener("click", onClick);
       window.addEventListener("resize", onResize);
+      // Also watch the shore element itself: any change to its rendered box
+      // (viewport resize, font load, scrollbar) re-anchors the wave to it.
+      if (window.ResizeObserver) new ResizeObserver(onResize).observe(shoreEl);
       if (reduceMotion) {
         renderStatic();
       } else {
