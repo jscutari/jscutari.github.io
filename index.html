@@ -1114,7 +1114,12 @@ body {
   // RIGHT of the dense crest mass (the sky/gap negative space). Everything
   // else — the wave body, the tail, any lower-left marks — is left untouched.
   function cullStrayCrest() {
-    const R = 34, R2 = R * R, cs = R, MINN = 4;
+    // Radius scales with the wave so the isolation test is the same topology at
+    // any load width. MINN sits in the natural gap between isolated specks
+    // (<=7 neighbours) and the connected wave body (>=11), so only clearly
+    // detached marks are removed — the wave contour/density is untouched.
+    const S = (rects.crest && rects.crest.width) ? rects.crest.width / CONFIG.crestWRef : 1;
+    const R = 34 * S, R2 = R * R, cs = R, MINN = 8;
     // Locate the dense crest's top/right edges ONCE, from the original mass,
     // so the removal zone never drifts into the body as we iterate.
     let midY = null, rightEdge = null;
