@@ -10,11 +10,16 @@
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
-  /* Force the light (cream) rendering on every device; opt out of OS dark
-     mode and any browser auto-darkening so the palette never inverts. */
+  /* Force the light rendering on every device; opt out of OS dark mode and any
+     browser auto-darkening so the palette never inverts. */
   color-scheme: only light;
-  --bg: rgb(248,241,234);
-  --ink: #0a3152;
+  /* Cool-white / pale blue-gray "paper" palette. */
+  --bg: #F7F9FB;            /* near-white with a faint cool tint */
+  --paper: #F4F7FA;         /* paper-texture base */
+  --ink: #0E3557;           /* deep navy — body text */
+  --wave: #6F93B3;          /* lighter desaturated blue — the wave */
+  --illustration: #214C6F;  /* palm / shoreline / birds */
+  --cloud: #C9D6E1;         /* extremely light cool blue-gray */
 }
 * { box-sizing: border-box; }
 html,body { margin:0; width:100%; height:100%; background:var(--bg); }
@@ -43,11 +48,14 @@ body {
   position:absolute;
   inset:0;
   pointer-events:none;
-  opacity:.12;
+  opacity:.11;
   background-image:url("paper-texture.jpg");
   background-size:cover;
   background-position:center;
   background-repeat:no-repeat;
+  /* Desaturate the warm beige grain to a neutral-cool tone so multiply keeps
+     the paper texture without tinting the cool background warm. */
+  filter:grayscale(1) brightness(1.04);
   mix-blend-mode:multiply;
   z-index:50;
 }
@@ -79,6 +87,9 @@ body {
   height:auto;
   z-index:3;
   pointer-events:none;
+  /* Nudge the near-neutral sketch ink into the cool navy family (palm, shore,
+     birds) so it matches the text/illustration palette. */
+  filter:saturate(1.5) hue-rotate(-8deg);
 }
 
 .intro {
@@ -298,7 +309,7 @@ body {
     sampleMaxW: 1100,
     threshCrest: 44, threshTail: 30,
     cellCrest: 4.2, cellTail: 5.8,
-    dashRatio: 0.60, navyMix: 0.55,
+    dashRatio: 0.60, navyMix: 0.85,
     mobileCellScale: 1.5,
 
     // timing / geometry
@@ -490,9 +501,18 @@ body {
     return data[(y * w + x) * 4 + 3];
   }
 
+  // Read a #rrggbb CSS custom property as [r,g,b] so particle colors stay driven
+  // by the palette variables (--wave here) rather than hard-coded numbers.
+  function cssRGB(name, fallback) {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const m = v.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : fallback;
+  }
+
   function sampleImage(img, srcIndex, cell, thresh) {
     const nW = img.naturalWidth, nH = img.naturalHeight;
     if (!nW || !nH) return;
+    const waveRGB = cssRGB("--wave", [111, 147, 179]);   // the wave's target color
     const s = Math.min(1, CONFIG.sampleMaxW / nW);
     const w = Math.max(1, Math.round(nW * s));
     const h = Math.max(1, Math.round(nH * s));
@@ -513,10 +533,10 @@ body {
         if (a < thresh) continue;
 
         let r = data[idx], g = data[idx + 1], b = data[idx + 2];
-        const mx = CONFIG.navyMix;                    // pull toward artwork navy
-        r = Math.round(r * (1 - mx) + 10 * mx);
-        g = Math.round(g * (1 - mx) + 49 * mx);
-        b = Math.round(b * (1 - mx) + 82 * mx);
+        const mx = CONFIG.navyMix;                    // pull toward the wave color
+        r = Math.round(r * (1 - mx) + waveRGB[0] * mx);
+        g = Math.round(g * (1 - mx) + waveRGB[1] * mx);
+        b = Math.round(b * (1 - mx) + waveRGB[2] * mx);
 
         const isDash = Math.random() < CONFIG.dashRatio;
         let angle = 0;
